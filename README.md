@@ -1,7 +1,7 @@
 # RHOAI 3.5 Field Source Setup Guide
 
 Created: 04 Nov 2026
-Last modified: 25 Nov 2026
+Last modified: 02 Dec 2026
 Last verified: 25 Nov 2026, on RHOAI 3.5.2 (OpenShift 4.22)
 
 Scripts that set up Red Hat OpenShift AI 3.5 on a **Field Source** cluster and

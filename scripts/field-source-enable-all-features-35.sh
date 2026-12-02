@@ -131,7 +131,7 @@
 #   - Field Source base environment (Keycloak IDP, cert-manager pre-installed)
 #
 # Created: 02 Nov 2026
-# Last modified: 25 Nov 2026
+# Last modified: 02 Dec 2026
 ###############################################################################
 set -euo pipefail
 
@@ -998,6 +998,9 @@ oc patch datasciencecluster default-dsc --type=merge -p '{
       },
       "llamastackoperator": {
         "managementState": "Removed"
+      },
+      "mcplifecycleoperator": {
+        "managementState": "Managed"
       },
       "mlflowoperator": {
         "managementState": "Managed"
@@ -1920,7 +1923,7 @@ NOT_READY_ITEMS=()
 
 # DSC components
 info "DSC components:"
-for comp in MLflowOperatorReady OGXReady AIGatewayReady KserveReady TrustyAIReady AIPipelinesReady DashboardReady WorkbenchesReady ModelsAsAServiceReady ModelRegistryReady FeastOperatorReady; do
+for comp in MLflowOperatorReady MCPLifecycleOperatorReady OGXReady AIGatewayReady KserveReady TrustyAIReady AIPipelinesReady DashboardReady WorkbenchesReady ModelsAsAServiceReady ModelRegistryReady FeastOperatorReady; do
     STATUS=$(oc get datasciencecluster default-dsc -o jsonpath="{.status.conditions[?(@.type==\"${comp}\")].status}" 2>/dev/null)
     REASON=$(oc get datasciencecluster default-dsc -o jsonpath="{.status.conditions[?(@.type==\"${comp}\")].reason}" 2>/dev/null)
     if [ "$STATUS" = "True" ]; then
