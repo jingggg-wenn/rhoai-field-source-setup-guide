@@ -1,0 +1,65 @@
+==============================================
+ RHOAI 3.5.2 Field Source -- OpenShift Lightspeed
+==============================================
+
+  Step  | What                                         | Risk
+  ------|----------------------------------------------|-----------------
+   1    | Prerequisites + existing-install check       | None
+   2    | Namespace + OperatorGroup                    | None
+   3    | Subscription (skipped if already subscribed) | None
+   4    | Wait for the operator (CSV, CRD, controller) | None
+   5    | Service CA bundle for in-cluster models      | None
+   6    | Verification + how to connect a model        | None
+
+[INFO] (0m00s) === Step 1/6: Prerequisites + existing-install check ===
+[OK]   Logged in as admin on https://api.ocp.6tx4g.sandbox3431.opentlc.com:6443
+[INFO] (0m05s) Mode: deploy | Namespace: openshift-lightspeed | Package: lightspeed-operator (redhat-operators, channel stable)
+[OK]   Catalog: lightspeed-operator channel stable -> lightspeed-operator.v2.0.1
+[OK]   OpenShift 4.22.22
+[INFO] (0m08s) Operator not installed yet -- will install
+[OK]   No clashes
+
+[INFO] (0m11s) === Step 2/6: Namespace + OperatorGroup ===
+[OK]   Namespace openshift-lightspeed
+[OK]   OperatorGroup openshift-lightspeed (targets openshift-lightspeed)
+
+[INFO] (0m14s) === Step 3/6: Subscription ===
+[OK]   Subscription lightspeed-operator (channel stable, Automatic approval)
+
+[INFO] (0m16s) === Step 4/6: Wait for the operator ===
+[OK]   Subscription has an installed CSV
+[OK]   CSV lightspeed-operator.v2.0.1 Succeeded
+[OK]   CRD olsconfigs.ols.openshift.io
+[OK]   Operator controller available
+
+[INFO] (0m42s) === Step 5/6: Service CA bundle for in-cluster models ===
+[OK]   ConfigMap service-ca-bundle (service.beta.openshift.io/inject-cabundle=true)
+[OK]   Service CA injected into service-ca-bundle
+
+[INFO] (0m46s) === Step 6/6: Verification ===
+
+[INFO] (0m46s) Operator:
+  [OK] CSV lightspeed-operator.v2.0.1 (Succeeded)
+  [OK] CRD olsconfigs.ols.openshift.io
+  [OK] lightspeed-operator-controller-manager available (1 replica(s))
+
+[INFO] (0m50s) Model connection prep:
+  [OK] ConfigMap service-ca-bundle has service-ca.crt
+
+[INFO] (0m50s) Lightspeed service:
+  [--] No OLSConfig yet: no model connected (expected after a first run)
+
+==============================================
+[OK]   All checks passed. Total time: 0m52s
+
+  Next: connect a model (Secret + OLSConfig). Steps:
+    https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/tree/main/scripts/add-on-scripts#connect-a-model
+  Quick version, for a model served by RHOAI in project <project>:
+    oc get svc -n <project> | grep workload-svc        # <model>-kserve-workload-svc
+    URL: https://<model>-kserve-workload-svc.<project>.svc.cluster.local:8000/v1
+    OLSConfig: type rhoai_vllm, additionalCAConfigMapRef: service-ca-bundle
+
+  Remove it again:
+    curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/setup-openshift-lightspeed.sh | bash -s -- --delete
+
+==============================================

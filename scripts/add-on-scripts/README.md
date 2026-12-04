@@ -15,11 +15,13 @@ so there is something to show in the dashboard during a platform walkthrough.
 | 3 | **Add-on scripts (this folder)** | Set up features and fill the cluster with sample workloads |
 
 All scripts are safe to re-run. A re-run skips anything that already exists.
+They don't depend on each other, so you can run them in any order.
 
 | Script | What you get |
 | ------ | ------------ |
 | [`field-source-setup-model-registry-35.sh`](field-source-setup-model-registry-35.sh) | Model registry with model `minilm-l6` (versions v1 and v2), both deployed in the `demo` project |
 | [`deploy-oc-mcp-server.sh`](deploy-oc-mcp-server.sh) | One shared, read-only OpenShift MCP server that every user can select in the Gen AI Studio Playground |
+| [`setup-openshift-lightspeed.sh`](setup-openshift-lightspeed.sh) | OpenShift Lightspeed, the AI assistant in the OpenShift console, ready to connect to a model served on the cluster |
 
 ---
 
@@ -195,3 +197,193 @@ Operator stays enabled.
 - If the MCPServer isn't Ready, the script prints its conditions. Also check
   `oc get mcpserver,pods -n mcp-shared`.
 - Sample output is in [`output-log/deploy-oc-mcp-server-output.log`](../../output-log/deploy-oc-mcp-server-output.log).
+
+---
+
+## OpenShift Lightspeed: `setup-openshift-lightspeed.sh`
+
+Installs **OpenShift Lightspeed**, the AI assistant built into the OpenShift web
+console, and prepares it to use a model served on this cluster by OpenShift AI.
+Once connected, every console user gets a chat panel that answers OpenShift
+questions from Red Hat documentation and can read live cluster state, for example
+*"How many pods are running in user2?"*
+
+The script installs and prepares everything **except the model connection**. You
+choose the model and connect it yourself in [Connect a model](#connect-a-model)
+(one Secret and one OLSConfig). Until then, nothing appears in the console.
+
+### 1. Log in to the cluster
+
+Log in as a **cluster-admin**, the same way as for the model registry script
+([step 1 above](#1-log-in-to-the-cluster)), then check:
+
+```bash
+oc whoami
+```
+
+### 2. Run the script
+
+**Option A: straight from GitHub** (nothing to download)
+
+```bash
+curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/setup-openshift-lightspeed.sh | bash
+```
+
+**Option B: from a clone of this repo**
+
+```bash
+bash scripts/add-on-scripts/setup-openshift-lightspeed.sh
+```
+
+It takes about **1 minute**. It ends with `All checks passed` and
+`No OLSConfig yet: no model connected (expected after a first run)`.
+
+If Lightspeed is already installed (by hand, from OperatorHub, or in another
+namespace), the script finds it, reuses it, and only adds what's missing. If a
+model is already connected, it reports that and leaves it alone.
+
+### What it creates
+
+| Item | Name |
+| ---- | ---- |
+| Project | `openshift-lightspeed` |
+| OperatorGroup | `openshift-lightspeed` (only if the project has none) |
+| Subscription | `lightspeed-operator`: Red Hat Operators catalog, channel `stable`, automatic updates (only if not already subscribed) |
+| CA bundle | ConfigMap `service-ca-bundle`: OpenShift fills it with the cluster's service CA, so Lightspeed can verify the certificate of a model served inside the cluster |
+
+**Not created:** the LLM credentials Secret and the OLSConfig. You create them in
+the next section.
+
+### Connect a model
+
+Lightspeed needs a model with an OpenAI-compatible `/v1` endpoint. This example uses
+Gemma 4, deployed from the model catalog as in the basic inference workshop (any
+model served by OpenShift AI works the same way).
+
+> **Use a model that will stay up.** If the model is deleted or stopped, Lightspeed
+> stops answering. Don't point it at a workshop participant's personal deployment;
+> serve one in a project nobody cleans up. Larger models give better answers; Gemma 4
+> E4B handles short questions and single tool calls well.
+
+**1. Find the model's in-cluster endpoint and name.**
+
+```bash
+oc get llminferenceservice -A
+```
+
+```
+NAMESPACE   NAME                     URL                                    READY
+user2       redhataigemma-4-e4b-it   https://maas.apps.../user2/...         True
+```
+
+Set the values for your model (`NAME` is also the model name the endpoint serves):
+
+```bash
+MODEL_NS=user2
+MODEL_NAME=redhataigemma-4-e4b-it
+MODEL_URL="https://${MODEL_NAME}-kserve-workload-svc.${MODEL_NS}.svc.cluster.local:8000/v1"
+```
+
+This is the model's internal service. It needs no API key, and its certificate is
+signed by the service CA that the script put in `service-ca-bundle`.
+
+**2. Create the credentials Secret.** Lightspeed always requires a token, even when
+the endpoint doesn't check it, so any non-empty value works for the internal service:
+
+```bash
+oc create secret generic rhoai-api-keys -n openshift-lightspeed \
+  --from-literal=apitoken=no-auth-required
+```
+
+**3. Create the OLSConfig.** The URL must end with `/v1`.
+
+```bash
+cat <<EOF | oc apply -f -
+apiVersion: ols.openshift.io/v1alpha1
+kind: OLSConfig
+metadata:
+  name: cluster
+spec:
+  llm:
+    providers:
+    - name: red_hat_openshift_ai
+      type: rhoai_vllm
+      url: ${MODEL_URL}
+      credentialsSecretRef:
+        name: rhoai-api-keys
+      models:
+      - name: ${MODEL_NAME}
+  ols:
+    defaultProvider: red_hat_openshift_ai
+    defaultModel: ${MODEL_NAME}
+    additionalCAConfigMapRef:
+      name: service-ca-bundle
+EOF
+```
+
+**4. Wait for it to start.** It takes **2 to 6 minutes**, mostly loading the
+built-in index of Red Hat documentation. The app server may restart
+once or twice while it waits; that's normal.
+
+```bash
+oc get pods -n openshift-lightspeed
+oc get olsconfig cluster -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+```
+
+`ApiReady=True` and `ConsolePluginReady=True` mean it's ready. On OpenShift 4.x,
+`AgenticConsolePluginReady` and `AlertsAdapterReady` stay `False`
+(`requires OpenShift 5.0 or newer`); that's expected and doesn't affect the chat.
+
+Re-run the script to check everything in one go: its verification now includes the
+OLSConfig.
+
+**5. Open it.** Hard-refresh the OpenShift console. The Lightspeed icon appears in the
+bottom-right corner. Try *"What is a Route?"* (documentation) and *"How many pods are
+running in user2?"* (live cluster data, through Lightspeed's own OpenShift MCP server).
+
+#### Using the MaaS endpoint instead
+
+To go through Models-as-a-Service instead of the internal service, use the model's
+MaaS URL with `/v1` appended and a real MaaS API key:
+
+```bash
+oc create secret generic rhoai-api-keys -n openshift-lightspeed \
+  --from-literal=apitoken=<your-maas-api-key>
+# OLSConfig url: https://maas.apps.<cluster-domain>/<project>/<model>/v1
+```
+
+`additionalCAConfigMapRef` isn't needed if the cluster's ingress certificate is
+publicly trusted (it is on Red Hat Demo Platform clusters).
+
+#### Change or disconnect the model
+
+- **Change the model:** edit `url` and `models[].name` / `defaultModel` with
+  `oc edit olsconfig cluster`. The operator rolls out the change.
+- **Disconnect:** `oc delete olsconfig cluster` (the operator removes the app server
+  and the console plugin), then `oc delete secret rhoai-api-keys -n openshift-lightspeed`.
+
+### Remove it
+
+Disconnect the model first (see above), then:
+
+```bash
+curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/setup-openshift-lightspeed.sh | bash -s -- --delete
+```
+
+This removes only what the script created: the Subscription, the operator it
+installed, and the `openshift-lightspeed` project. If an OLSConfig still exists, the
+script stops and tells you to delete it first, so Lightspeed is never left without its
+operator. The `olsconfigs.ols.openshift.io` CRD stays (OLM never deletes CRDs).
+
+### If something goes wrong
+
+- **Re-run the same command.** It's safe, and anything already installed is reused.
+- **Operator doesn't install:** `oc get subscription,installplan,csv -n openshift-lightspeed`
+- **`ApiReady` stays `False`:** check the app server logs:
+  `oc logs -n openshift-lightspeed deploy/lightspeed-app-server -c lightspeed-service-api --tail=50`.
+  `Solr not ready` in the first few minutes is normal. A certificate error means the
+  URL host isn't the model's `-kserve-workload-svc` service, or `additionalCAConfigMapRef`
+  is missing.
+- **No chat icon:** hard-refresh the console; check that `lightspeed-console-plugin` is
+  listed in `oc get console.operator cluster -o jsonpath='{.spec.plugins}'`.
+- Sample output is in [`output-log/setup-openshift-lightspeed-output.log`](../../output-log/setup-openshift-lightspeed-output.log).
