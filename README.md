@@ -1,7 +1,7 @@
 # RHOAI 3.5 Field Source Setup Guide
 
 Created: 04 Nov 2026
-Last modified: 02 Dec 2026
+Last modified: 04 Dec 2026
 Last verified: 25 Nov 2026, on RHOAI 3.5.2 (OpenShift 4.22)
 
 Scripts that set up Red Hat OpenShift AI 3.5 on a **Field Source** cluster and
@@ -90,4 +90,24 @@ needed. Standalone and safe to re-run. See
 | 7 | Registry linkage check: fixes any registry record that points at the wrong version |
 | 8 | Verification (embeddings endpoints, auth, registry records) |
 
-Sample output from Scripts 1 and 2 and the model registry add-on is in [`output-log/`](output-log/).
+### Add-on: [`add-on-scripts/deploy-oc-mcp-server.sh`](scripts/add-on-scripts/deploy-oc-mcp-server.sh)
+
+Optional. Deploys **one shared, read-only OpenShift MCP server** (`openshift-mcp-readonly`
+in project `mcp-shared`) from the MCP catalog image and registers it in Gen AI Studio,
+so every user can select it in the AI Playground. It can read pods, logs, events and
+resources in every namespace, but never Secrets, and has no write tools. Standalone,
+safe to re-run, and independent of the model registry add-on (either order works).
+Remove it with `--delete`. See
+[`scripts/add-on-scripts/README.md`](scripts/add-on-scripts/README.md).
+
+| Step | What it does |
+| ---- | ------------ |
+| 1 | Prerequisites (cluster-admin, `default-dsc`, python3) and name-clash check: stops before changing anything if a name is already used by something else |
+| 2 | MCP Lifecycle Operator: `mcplifecycleoperator` patched to `Managed` only if it isn't already |
+| 3 | Project `mcp-shared`, ServiceAccount `mcp-cluster-viewer`, ClusterRoleBinding to ClusterRole `view` |
+| 4 | Server settings: read-only, toolsets `core` + `config`, always acts as its own ServiceAccount |
+| 5 | MCPServer `openshift-mcp-readonly`, wait for Ready |
+| 6 | Register `OpenShift-MCP-Cluster-Read-Only` in `gen-ai-aa-mcp-servers` (only its own key; other entries are kept) |
+| 7 | Verification (RBAC checks, Gen AI Studio entry, MCP `tools/list` from the Gen AI Studio backend) |
+
+Sample output from Scripts 1 and 2 and the add-ons is in [`output-log/`](output-log/).

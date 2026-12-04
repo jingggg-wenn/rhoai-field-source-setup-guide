@@ -1,0 +1,72 @@
+==============================================
+ RHOAI 3.5.2 Field Source -- Cluster-wide OpenShift MCP server
+==============================================
+
+  Step  | What                                         | Risk
+  ------|----------------------------------------------|-----------------
+   1    | Prerequisites + name-clash check             | None
+   2    | MCP Lifecycle Operator (patch DSC if needed) | None
+   3    | Namespace, ServiceAccount, cluster view RBAC | None
+   4    | Server configuration ConfigMap               | None
+   5    | MCPServer + wait for Ready                   | None
+   6    | Register in Gen AI Studio                    | None
+   7    | Verification                                 | None
+
+[INFO] (0m00s) Mode: deploy | Namespace: mcp-shared | MCPServer: openshift-mcp-readonly | Gen AI Studio key: OpenShift-MCP-Cluster-Read-Only
+
+[INFO] (0m00s) === Step 1/7: Prerequisites + name-clash check ===
+[OK]   Logged in as admin on https://api.ocp.6tx4g.sandbox3431.opentlc.com:6443
+[OK]   No name clashes
+[OK]   DataScienceCluster default-dsc found
+
+[INFO] (0m12s) === Step 2/7: MCP Lifecycle Operator ===
+[OK]   mcplifecycleoperator already Managed
+
+[OK]   MCPServer CRD (mcpservers.mcp.x-k8s.io)
+
+[OK]   MCPLifecycleOperatorReady=True
+
+[INFO] (0m15s) === Step 3/7: Namespace, ServiceAccount, cluster-wide view RBAC ===
+[OK]   Namespace mcp-shared
+[OK]   ServiceAccount mcp-cluster-viewer, ClusterRoleBinding mcp-cluster-viewer-mcp-shared -> ClusterRole view
+
+[INFO] (0m20s) === Step 4/7: Server configuration ConfigMap ===
+[OK]   ConfigMap openshift-mcp-server-config (read_only=true, toolsets=core,config, cluster_auth_mode=kubeconfig)
+
+[INFO] (0m22s) === Step 5/7: MCPServer openshift-mcp-readonly ===
+[OK]   MCPServer openshift-mcp-readonly applied
+
+[OK]   MCPServer openshift-mcp-readonly Ready=True
+
+[INFO] (0m26s) === Step 6/7: Register in Gen AI Studio (redhat-ods-applications/gen-ai-aa-mcp-servers) ===
+[OK]   Key 'OpenShift-MCP-Cluster-Read-Only' set in existing gen-ai-aa-mcp-servers (other entries kept)
+[INFO] (0m29s) Registered MCP servers: OpenShift-MCP-Cluster-Read-Only user2-OpenShift-MCP 
+
+[INFO] (0m30s) === Step 7/7: Verification ===
+[INFO] (0m30s) MCP server:
+  [OK] MCPServer mcp-shared/openshift-mcp-readonly Ready
+  [OK] Ready replicas (1)
+
+[INFO] (0m31s) ServiceAccount permissions (system:serviceaccount:mcp-shared:mcp-cluster-viewer):
+  [OK] can list pods in all namespaces
+  [OK] cannot read Secrets
+  [OK] cannot delete pods
+
+[INFO] (0m34s) Gen AI Studio:
+  [OK] Key 'OpenShift-MCP-Cluster-Read-Only' -> http://openshift-mcp-readonly.mcp-shared.svc.cluster.local:8080/mcp
+  [OK] MCP tools/list from Gen AI Studio backend (13 tools)
+
+[INFO] (0m39s) Dashboard URL:
+  https://data-science-gateway.apps.ocp.6tx4g.sandbox3431.opentlc.com
+
+==============================================
+[OK]   All checks passed. Total time: 0m40s
+
+  Use it in the dashboard:
+  - Gen AI studio -> AI asset endpoints -> MCP servers: 'OpenShift-MCP-Cluster-Read-Only'
+  - Gen AI studio -> Playground -> MCP servers: select 'OpenShift-MCP-Cluster-Read-Only'
+    (the model needs --enable-auto-tool-choice --tool-call-parser=gemma4)
+
+  Remove it again:
+    curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/deploy-oc-mcp-server.sh | bash -s -- --delete
+==============================================

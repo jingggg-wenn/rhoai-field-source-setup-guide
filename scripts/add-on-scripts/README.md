@@ -136,7 +136,7 @@ It takes about **1 minute**. It ends with `All checks passed`.
 | ----- | ------------ |
 | **Gen AI studio** → **AI asset endpoints** → **MCP servers** | `OpenShift-MCP-Cluster-Read-Only`, status healthy |
 | **Gen AI studio** → **Playground** → MCP servers | `OpenShift-MCP-Cluster-Read-Only` can be selected |
-| **AI hub** → **MCP servers** → **Deployments** (project `mcp-shared`) | `openshift-mcp-server`, Ready |
+| **AI hub** → **MCP servers** → **Deployments** (project `mcp-shared`) | `openshift-mcp-readonly`, Ready |
 
 > **The model must support tool calling.** Deploy Gemma 4 with the custom runtime
 > arguments `--enable-auto-tool-choice` and `--tool-call-parser=gemma4`. Without
@@ -152,8 +152,8 @@ It takes about **1 minute**. It ends with `All checks passed`.
 | ServiceAccount | `mcp-cluster-viewer` |
 | ClusterRoleBinding | `mcp-cluster-viewer-mcp-shared` → ClusterRole `view` |
 | Server settings | ConfigMap `openshift-mcp-server-config`: `read_only = true`, toolsets `core` + `config`, `cluster_auth_mode = "kubeconfig"` |
-| MCP server | MCPServer `openshift-mcp-server`, image `registry.redhat.io/openshift-mcp-tech-preview/openshift-mcp-server-rhel9:0.4` |
-| Gen AI Studio entry | Key `OpenShift-MCP-Cluster-Read-Only` in ConfigMap `gen-ai-aa-mcp-servers` (`redhat-ods-applications`), URL `http://openshift-mcp-server.mcp-shared.svc.cluster.local:8080/mcp` |
+| MCP server | MCPServer `openshift-mcp-readonly`, image `registry.redhat.io/openshift-mcp-tech-preview/openshift-mcp-server-rhel9:0.4` |
+| Gen AI Studio entry | Key `OpenShift-MCP-Cluster-Read-Only` in ConfigMap `gen-ai-aa-mcp-servers` (`redhat-ods-applications`), URL `http://openshift-mcp-readonly.mcp-shared.svc.cluster.local:8080/mcp` |
 
 ### What users can and can't do with it
 
