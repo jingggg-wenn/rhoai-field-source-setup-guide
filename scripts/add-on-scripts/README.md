@@ -1,7 +1,7 @@
 # Add-on Scripts
 
 Created: 25 Nov 2026
-Last modified: 25 Nov 2026
+Last modified: 04 Dec 2026
 
 Optional scripts that set up a feature and give the cluster **sample workloads**,
 so there is something to show in the dashboard during a platform walkthrough.
@@ -19,6 +19,7 @@ All scripts are safe to re-run. A re-run skips anything that already exists.
 | Script | What you get |
 | ------ | ------------ |
 | [`field-source-setup-model-registry-35.sh`](field-source-setup-model-registry-35.sh) | Model registry with model `minilm-l6` (versions v1 and v2), both deployed in the `demo` project |
+| [`deploy-oc-mcp-server.sh`](deploy-oc-mcp-server.sh) | One shared, read-only OpenShift MCP server that every user can select in the Gen AI Studio Playground |
 
 ---
 
@@ -90,3 +91,107 @@ You can also use `TARGET_NS=<project>` to deploy into a different project.
 - **Re-run the same command.** Completed steps are skipped, and the script picks up where it stopped.
 - If a check still shows `[!!]`, look at the pods: `oc get pods -n demo`
 - Sample output is in [`output-log/field-source-setup-model-registry-35-output.log`](../../output-log/field-source-setup-model-registry-35-output.log).
+
+---
+
+## Cluster-wide OpenShift MCP server: `deploy-oc-mcp-server.sh`
+
+Deploys **one shared, read-only OpenShift MCP server** for the whole cluster and
+registers it in Gen AI Studio. Every user can then select it in the AI Playground
+and ask the model about live cluster state, for example *"Which pods in
+redhat-ods-applications are not running?"*
+
+It uses the same image as the **AI hub → MCP servers → openshift-mcp-server**
+catalog entry and is deployed through the MCP Lifecycle Operator, the same way the
+catalog's **Deploy MCP server** button does it.
+
+### 1. Log in to the cluster
+
+Log in as a **cluster-admin**, the same way as for the model registry script
+([step 1 above](#1-log-in-to-the-cluster)), then check:
+
+```bash
+oc whoami
+```
+
+### 2. Run the script
+
+**Option A: straight from GitHub** (nothing to download)
+
+```bash
+curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/deploy-oc-mcp-server.sh | bash
+```
+
+**Option B: from a clone of this repo**
+
+```bash
+bash scripts/add-on-scripts/deploy-oc-mcp-server.sh
+```
+
+It takes about **1 minute**. It ends with `All checks passed`.
+
+### 3. See it in the dashboard
+
+| Where | What you see |
+| ----- | ------------ |
+| **Gen AI studio** → **AI asset endpoints** → **MCP servers** | `OpenShift-MCP-Cluster-Read-Only`, status healthy |
+| **Gen AI studio** → **Playground** → MCP servers | `OpenShift-MCP-Cluster-Read-Only` can be selected |
+| **AI hub** → **MCP servers** → **Deployments** (project `mcp-shared`) | `openshift-mcp-server`, Ready |
+
+> **The model must support tool calling.** Deploy Gemma 4 with the custom runtime
+> arguments `--enable-auto-tool-choice` and `--tool-call-parser=gemma4`. Without
+> them the Playground fails with `"auto" tool choice requires
+> --enable-auto-tool-choice and --tool-call-parser to be set`.
+
+### What it creates
+
+| Item | Name |
+| ---- | ---- |
+| MCP Lifecycle Operator | DSC component `mcplifecycleoperator` set to `Managed` (only if it isn't already) |
+| Project | `mcp-shared` |
+| ServiceAccount | `mcp-cluster-viewer` |
+| ClusterRoleBinding | `mcp-cluster-viewer-mcp-shared` → ClusterRole `view` |
+| Server settings | ConfigMap `openshift-mcp-server-config`: `read_only = true`, toolsets `core` + `config`, `cluster_auth_mode = "kubeconfig"` |
+| MCP server | MCPServer `openshift-mcp-server`, image `registry.redhat.io/openshift-mcp-tech-preview/openshift-mcp-server-rhel9:0.4` |
+| Gen AI Studio entry | Key `OpenShift-MCP-Cluster-Read-Only` in ConfigMap `gen-ai-aa-mcp-servers` (`redhat-ods-applications`), URL `http://openshift-mcp-server.mcp-shared.svc.cluster.local:8080/mcp` |
+
+### What users can and can't do with it
+
+| Can | Can't |
+| --- | ----- |
+| List and read pods, logs, events, deployments and other resources in **every** namespace | Read Secrets (blocked by the `view` role **and** by the server itself) |
+| | Create, change or delete anything (no write tools are exposed) |
+| | Get more access by sending their own token: the server always acts as `mcp-cluster-viewer` |
+
+> **The endpoint has no authentication inside the cluster.** Anyone who can reach
+> the service, or select the entry in the Playground, gets the read access above.
+> Use it on workshop and demo clusters only.
+
+### Already have an MCP server registered?
+
+That's fine. `gen-ai-aa-mcp-servers` is one shared ConfigMap for every MCP server
+in Gen AI Studio, and the script only adds or updates **its own key**; other
+entries are kept. If an object with one of the names above already exists and
+wasn't created by this script, the script **stops before changing anything** and
+tells you what clashed. Re-run with different names:
+
+```bash
+curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/deploy-oc-mcp-server.sh | MCP_NAMESPACE=mcp-shared-2 MCP_DISPLAY_KEY=OpenShift-MCP-2 bash
+```
+
+### Remove it
+
+```bash
+curl -sL https://raw.githubusercontent.com/jingggg-wenn/rhoai-field-source-setup-guide/main/scripts/add-on-scripts/deploy-oc-mcp-server.sh | bash -s -- --delete
+```
+
+This removes only what the script created: its Gen AI Studio key (other entries
+are kept), the ClusterRoleBinding, and the `mcp-shared` project. The MCP Lifecycle
+Operator stays enabled.
+
+### If something goes wrong
+
+- **Re-run the same command.** It's safe, and a healthy server isn't restarted.
+- If the MCPServer isn't Ready, the script prints its conditions. Also check
+  `oc get mcpserver,pods -n mcp-shared`.
+- Sample output is in [`output-log/deploy-oc-mcp-server-output.log`](../../output-log/deploy-oc-mcp-server-output.log).
