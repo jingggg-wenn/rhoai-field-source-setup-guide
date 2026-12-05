@@ -12,10 +12,10 @@ prepare it for a hands-on workshop. Tested on RHOAI 3.5.2 and OpenShift 4.22.
 
 ## Where to start
 
-| You are | Go to | What it covers |
-| ------- | ----- | -------------- |
-| **Administrator** preparing a workshop | [`scripts/workshop-prep/README.md`](scripts/workshop-prep/README.md) | Ordering the environment, sizing, and setting up per-user Workbenches, GPU nodes, and Showroom lab guides |
-| **User / participant** setting up a cluster | [`scripts/WORKSHOP-SETUP.md`](scripts/WORKSHOP-SETUP.md) ([한국어](scripts/WORKSHOP-SETUP_KR.md)) | Opening the Web Terminal and running the setup scripts below |
+| You are                                                          | Go to                                                                                          | What it covers                                                                                            |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Administrator** preparing a workshop                           | [`scripts/workshop-prep/README.md`](scripts/workshop-prep/README.md)                           | Ordering the environment, sizing, and setting up per-user Workbenches, GPU nodes, and Showroom lab guides |
+| **Administrator** setting up a cluster with all features enabled | [`scripts/WORKSHOP-SETUP.md`](scripts/WORKSHOP-SETUP.md) ([한국어](scripts/WORKSHOP-SETUP_KR.md)) | Opening the Web Terminal and running the setup scripts below                                              |
 
 ## The setup scripts
 
