@@ -598,7 +598,7 @@ ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|A
 ai_safety_demo_tab=
 if grep -qE '^[[:space:]]*ai-safety[[:space:]]*[|]' <<< "$WORKSHOPS"; then
   workshop_ingress_domain=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
-  ai_safety_demo_tab="Demo App|https://demo-app-{user}.${workshop_ingress_domain}/|true"
+  ai_safety_demo_tab="SW Sandbox Demo|https://demo-app-{user}.${workshop_ingress_domain}/|false"
 fi
 EXTRA_TABS="$ai_safety_demo_tab" bash deploy-showroom.sh
 ```
@@ -611,16 +611,16 @@ If Keycloak is not available, also set `WORKSHOP_USERS` and `USER_PASSWORD`.
 When `USER_PASSWORD` is unset, each user's own password is read from their
 Keycloak entry.
 
-### AI Safety Demo App tab
+### SW Sandbox Demo tab
 
-The step 7 examples add the *Demo App* tab only when `WORKSHOPS` includes
+The step 7 examples add the *SW Sandbox Demo* tab only when `WORKSHOPS` includes
 `ai-safety`. Showroom replaces `{user}` in `EXTRA_TABS` with the participant's
 OpenShift username, so the link matches the `demo-app-<username>.<ingress-domain>`
-Route that AI Safety Setup creates. The `true` setting opens the demo in a
-new browser tab for OpenShift sign-in.
+Route that AI Safety Setup creates. The `false` setting embeds the demo in an
+iframe inside Showroom.
 
 The link can appear before the participant has deployed the app. Participants
-wait for *Setup complete* in Web Terminal, then open *Demo App* in Showroom.
+wait for *Setup complete* in Web Terminal, then open *SW Sandbox Demo* in Showroom.
 As soon as the Route is ready, the link works from the existing Showroom.
 Showroom reads its tab configuration at startup, so adding a tab during
 participant Setup would require a Showroom rollout for each participant.
@@ -759,7 +759,7 @@ ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|A
 ai_safety_demo_tab=
 if grep -qE '^[[:space:]]*ai-safety[[:space:]]*[|]' <<< "$WORKSHOPS"; then
   workshop_ingress_domain=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
-  ai_safety_demo_tab="Demo App|https://demo-app-{user}.${workshop_ingress_domain}/|true"
+  ai_safety_demo_tab="SW Sandbox Demo|https://demo-app-{user}.${workshop_ingress_domain}/|false"
 fi
 curl -sL "$BASE/deploy-showroom.sh" | EXTRA_TABS="$ai_safety_demo_tab" bash
 ```

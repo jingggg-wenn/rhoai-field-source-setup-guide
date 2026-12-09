@@ -564,7 +564,9 @@ UI_HEAD
         _tab_url="${_tab_url//\{user\}/${_user}}"
         printf '  - name: %s\n' "$_tab_name"
         printf '    url: "%s"\n' "$_tab_url"
-        [[ "$_tab_ext" == "true" ]] && printf '    external: true\n'
+        if [[ "$_tab_ext" == "true" ]]; then
+          printf '    external: true\n'
+        fi
       done <<< "$EXTRA_TABS"
     fi
   } > "$_out"
