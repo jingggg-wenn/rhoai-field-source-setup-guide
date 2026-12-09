@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prepare the AI Safety notebooks and kernel in each participant's Field Source Workbench.
-# Run as a cluster administrator after preparing the Field Source platform.
+# Prepare the AI Safety Python dependencies and kernel in existing Field Source Workbenches.
+# Run as a cluster administrator after the standard Workbenches are ready.
 # Set WORKSHOP_USERS to a comma-separated list to override Keycloak discovery.
 set -euo pipefail
 
@@ -9,14 +9,13 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $# -le 1 ]] || fail "Usage: bash setup_ai_safety_by_users.sh [workshop-branch-or-tag]"
 revision=${1:-main}
 [[ "$revision" =~ ^[a-zA-Z0-9][a-zA-Z0-9./_-]*$ ]] || fail "Use a valid workshop branch or tag."
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 workbench=my-workbench
-repository=https://github.com/hyogrin/rhoai-ai-safety-workshop.git
+release_source="https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/$revision"
 
 oc whoami --request-timeout=15s >/dev/null || fail "Log in to the Field Source cluster as an administrator."
-runner=$(curl -fsSL --retry 2 "https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/$revision/scripts/workbench-checkout.sh") ||
-  fail "Publish the workshop release with scripts/workbench-checkout.sh first."
-[[ -n "$runner" ]] || fail "The Workbench checkout script is empty."
+runner=$(curl -fsSL --retry 2 "$release_source/scripts/setup-workbench.sh") ||
+  fail "Publish the workshop release with the Workbench setup script first."
+[[ -n "$runner" ]] || fail "The Workbench setup script is empty."
 
 users=()
 if [[ -n "${WORKSHOP_USERS:-}" ]]; then
@@ -33,27 +32,21 @@ else
 fi
 [[ ${#users[@]} -gt 0 ]] || fail "No workshop users found."
 
-missing=()
 for username in "${users[@]}"; do
   [[ "$username" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || fail "Invalid workshop username: $username"
-  notebook=$(oc -n "$username" get notebook "$workbench" --ignore-not-found \
-    -o 'jsonpath={.metadata.name}' --request-timeout=15s) || fail "Could not look up $username/$workbench."
-  [[ -n "$notebook" ]] || missing+=("$username")
 done
-if [[ ${#missing[@]} -gt 0 ]]; then
-  missing_users=$(IFS=,; printf '%s' "${missing[*]}")
-  WORKBENCH_NAME="$workbench" WORKSHOP_USERS="$missing_users" bash "$script_dir/setup_workbench_by_users.sh"
-fi
 
 prepare_workbench() {
   local project=$1 container
-  container=$(oc -n "$project" get notebook "$workbench" --request-timeout=15s \
+  container=$(oc -n "$project" get notebook "$workbench" --ignore-not-found --request-timeout=15s \
     -o 'jsonpath={.spec.template.spec.containers[0].name}') || return 1
-  [[ -n "$container" ]] || return 1
-  oc -n "$project" wait --for=create "statefulset/$workbench" --timeout=120s &&
-    oc -n "$project" rollout status "statefulset/$workbench" --timeout=300s &&
+  if [[ -z "$container" ]]; then
+    printf 'Expected an existing Field Source Workbench with a notebook container at %s/%s.\n' "$project" "$workbench" >&2
+    return 1
+  fi
+  oc -n "$project" rollout status "statefulset/$workbench" --timeout=300s &&
     oc -n "$project" exec "statefulset/$workbench" -c "$container" -- \
-      bash -c "$runner" bash "$repository" "$revision" --prepare-environment
+      bash -c "$runner" bash --prepare-environment /opt/app-root/src "$release_source"
 }
 
 failed=()
@@ -64,4 +57,4 @@ for username in "${users[@]}"; do
   fi
 done
 [[ ${#failed[@]} -eq 0 ]] || fail "AI Safety Workbench preparation failed for: ${failed[*]}. Fix the errors above and rerun."
-printf 'AI Safety notebooks and kernels are ready. Continue with deploy-showroom.sh.\n'
+printf 'AI Safety packages and kernels are ready. Continue with deploy-showroom.sh.\n'

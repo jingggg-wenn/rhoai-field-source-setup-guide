@@ -472,6 +472,26 @@ For each user it:
 Existing Workbenches are left unchanged. To change the size or image of an
 existing one, delete it (`oc delete notebook my-workbench -n <user>`) and re-run.
 
+### AI Safety on Red Hat AI
+
+After step 6, run `setup_ai_safety_by_users.sh` to prepare the Python dependencies
+and Jupyter kernel in each participant's existing Field Source `my-workbench`.
+This workflow uses the standard Field Source setup with one Workbench per participant.
+
+```bash
+bash setup_ai_safety_by_users.sh main
+
+SITE_TITLE="AI Safety on Red Hat AI" \
+WORKSHOPS="ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety on Red Hat AI" \
+  bash deploy-showroom.sh
+```
+
+Use the same participant list and published workshop ref for both commands.
+When releasing a branch or tag other than `main`, set `workshop-ref` in the
+workshop's `content/antora.yml` to the same ref. Participants run Setup in the
+Web Terminal to clone the exercises into their Workbench, deploy the demo, and
+configure model access with their accounts.
+
 ### EvalHub tenant setup
 
 Deploy EvalHub and MLflow first using `field-source-enable-all-features-35.sh` ([step 4](#step-4-field-source-enable-all-features-35sh)).
