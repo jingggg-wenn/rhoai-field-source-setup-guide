@@ -595,7 +595,12 @@ agentops|https://github.com/hyogrin/rhoai-basic-agentops-workshop|main|content|A
 evalhub|https://github.com/hyogrin/rhoai-basic-evalhub-workshop|main|content|Eval Hub Workshop
 ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety Workshop
 "
-bash deploy-showroom.sh
+ai_safety_demo_tab=
+if grep -qE '^[[:space:]]*ai-safety[[:space:]]*[|]' <<< "$WORKSHOPS"; then
+  workshop_ingress_domain=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
+  ai_safety_demo_tab="Demo App|https://demo-app-{user}.${workshop_ingress_domain}/|true"
+fi
+EXTRA_TABS="$ai_safety_demo_tab" bash deploy-showroom.sh
 ```
 
 Run this from `scripts/workshop-prep`, so `$PWD/my-home.adoc` points to the
@@ -605,6 +610,20 @@ configured workshops in its navigation.
 If Keycloak is not available, also set `WORKSHOP_USERS` and `USER_PASSWORD`.
 When `USER_PASSWORD` is unset, each user's own password is read from their
 Keycloak entry.
+
+### AI Safety Demo App tab
+
+The step 7 examples add the *Demo App* tab only when `WORKSHOPS` includes
+`ai-safety`. Showroom replaces `{user}` in `EXTRA_TABS` with the participant's
+OpenShift username, so the link matches the `demo-app-<username>.<ingress-domain>`
+Route that AI Safety Setup creates. The `true` setting opens the demo in a
+new browser tab for OpenShift sign-in.
+
+The link can appear before the participant has deployed the app. Participants
+wait for *Setup complete* in Web Terminal, then open *Demo App* in Showroom.
+As soon as the Route is ready, the link works from the existing Showroom.
+Showroom reads its tab configuration at startup, so adding a tab during
+participant Setup would require a Showroom rollout for each participant.
 
 ### `WORKSHOPS` format
 
@@ -632,7 +651,7 @@ Blank lines and lines starting with `#` are ignored.
 | `KC_NAMESPACE` | `keycloak` | Keycloak namespace |
 | `KC_REALM_IMPORT_NAME` | `sso` | `KeycloakRealmImport` CR name |
 | `MAX_PARALLEL` | `10` | Maximum rollouts waited on at once |
-| `EXTRA_TABS` | *(none)* | Extra tabs, one per line: `name\|url\|external` |
+| `EXTRA_TABS` | *(none)* | Extra tabs, one per line: `name\|url\|external`. Use `{user}` in a URL for the participant username. |
 | `SKIP_FRAME_PATCH` | *(off)* | Set to `true` to skip the ingress header changes for embedding |
 | `LINKS_NAMESPACE` | `showroom-links` | Namespace and hostname prefix for the shared participant links page |
 
@@ -737,7 +756,12 @@ agentops|https://github.com/hyogrin/rhoai-basic-agentops-workshop|main|content|A
 evalhub|https://github.com/hyogrin/rhoai-basic-evalhub-workshop|main|content|Eval Hub Workshop
 ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety Workshop
 "
-curl -sL "$BASE/deploy-showroom.sh" | bash
+ai_safety_demo_tab=
+if grep -qE '^[[:space:]]*ai-safety[[:space:]]*[|]' <<< "$WORKSHOPS"; then
+  workshop_ingress_domain=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
+  ai_safety_demo_tab="Demo App|https://demo-app-{user}.${workshop_ingress_domain}/|true"
+fi
+curl -sL "$BASE/deploy-showroom.sh" | EXTRA_TABS="$ai_safety_demo_tab" bash
 ```
 
 ## Cleanup after the workshop
