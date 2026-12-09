@@ -480,13 +480,10 @@ This workflow uses the standard Field Source setup with one Workbench per partic
 
 ```bash
 bash setup_ai_safety_by_users.sh main
-
-SITE_TITLE="AI Safety on Red Hat AI" \
-WORKSHOPS="ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety on Red Hat AI" \
-  bash deploy-showroom.sh
 ```
 
-Use the same participant list and published workshop ref for both commands.
+Continue with [step 7](#step-7-deploy-showroomsh) using the same participant list
+and published workshop ref.
 When releasing a branch or tag other than `main`, set `workshop-ref` in the
 workshop's `content/antora.yml` to the same ref. Participants run Setup in the
 Web Terminal to clone the exercises into their Workbench, deploy the demo, and
@@ -596,13 +593,14 @@ export WORKSHOPS="
 basic-inference|https://github.com/jingggg-wenn/rhoai-basic-inference-workshop|main|content|Basic Inference
 agentops|https://github.com/hyogrin/rhoai-basic-agentops-workshop|main|content|AgentOps Workshop
 evalhub|https://github.com/hyogrin/rhoai-basic-evalhub-workshop|main|content|Eval Hub Workshop
+ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety Workshop
 "
 bash deploy-showroom.sh
 ```
 
 Run this from `scripts/workshop-prep`, so `$PWD/my-home.adoc` points to the
-sample home page in this folder. With three workshops, Showroom opens that home
-page, which links to each workshop.
+sample home page in this folder. Showroom opens that home page and lists the
+configured workshops in its navigation.
 
 If Keycloak is not available, also set `WORKSHOP_USERS` and `USER_PASSWORD`.
 When `USER_PASSWORD` is unset, each user's own password is read from their
@@ -737,6 +735,7 @@ export WORKSHOPS="
 basic-inference|https://github.com/jingggg-wenn/rhoai-basic-inference-workshop|main|content|Basic Inference
 agentops|https://github.com/hyogrin/rhoai-basic-agentops-workshop|main|content|AgentOps Workshop
 evalhub|https://github.com/hyogrin/rhoai-basic-evalhub-workshop|main|content|Eval Hub Workshop
+ai-safety|https://github.com/hyogrin/rhoai-ai-safety-workshop.git|main|content|AI Safety Workshop
 "
 curl -sL "$BASE/deploy-showroom.sh" | bash
 ```
