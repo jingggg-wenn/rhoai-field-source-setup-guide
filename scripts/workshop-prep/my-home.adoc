@@ -27,6 +27,9 @@ Password:: `{password}`
 
 | xref:evalhub::index.adoc[3. Eval Hub]
 | Evaluation Driven Development - evaluate your system’s performance and accuracy, and assess security vulnerabilities with Eval Hub.
+
+| xref:ai-safety::index.adoc[4. AI Safety Workshop]
+| Test OpenShell sandbox policies and evaluate NeMo Guardrails with Nemotron Safety Guard.
 |===
 
 == Before you begin
