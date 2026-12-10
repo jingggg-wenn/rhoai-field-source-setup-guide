@@ -283,7 +283,9 @@ owner_state() {
 # (empty if the ConfigMap or the key does not exist)
 ###############################################################################
 genai_key_url() {
-    oc get configmap "$GENAI_CM" -n "$ODH_NS" -o json 2>/dev/null | KEY="$MCP_DISPLAY_KEY" python3 -c '
+    # `|| true`: the ConfigMap does not exist until the first MCP server is
+    # registered. Without it, pipefail + set -e exits the script silently.
+    { oc get configmap "$GENAI_CM" -n "$ODH_NS" -o json 2>/dev/null || true; } | KEY="$MCP_DISPLAY_KEY" python3 -c '
 import json, os, sys
 try:
     data = json.load(sys.stdin).get("data", {})
