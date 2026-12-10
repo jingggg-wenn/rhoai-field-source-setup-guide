@@ -1,7 +1,7 @@
 # Workshop Preparation Scripts (Administrators)
 
 Created: 2026-11-04  
-Last modified: 2026-12-04
+Last modified: 2026-12-10
 Last verified run: 2026-11-25, on RHOAI 3.5.2 (OpenShift 4.22)
 
 Scripts that prepare a Field Source OpenShift AI (RHOAI 3.5) cluster for a
@@ -74,7 +74,8 @@ When the environment is ready, run the workshop prep scripts below, in order.
 ## Run order
 
 Run the scripts in this order, from this folder (`cd scripts/workshop-prep`).
-Step 2 is optional. Steps 4 and 5 live one folder up (`scripts/`).
+Step 2 is optional, and step 7 is only needed when you run the AI Safety
+workshop. Steps 4 and 5 live one folder up (`scripts/`).
 
 | Step | Script | What it does | Arguments to set | Time |
 | ---- | ------ | ------------ | ---------------- | ---- |
@@ -85,7 +86,8 @@ Step 2 is optional. Steps 4 and 5 live one folder up (`scripts/`).
 | 4 | [`../field-source-enable-all-features-35.sh`](../field-source-enable-all-features-35.sh) | Installs the supporting operators (including NFD and the GPU Operator), enables the DSC components, and deploys MLflow and the shared EvalHub | None | 20–40 min on a fresh cluster |
 | 5 | [`../field-source-setup-maas-35.sh`](../field-source-setup-maas-35.sh) | Sets up Models-as-a-Service: PostgreSQL, Authorino TLS, and rate limiting | Optional: `--postgres-connection <url>`, `--skip-rate-limiting` | A few minutes |
 | 6 | [`setup_workbench_by_users.sh`](setup_workbench_by_users.sh) | Creates a project, PVC, and Jupyter Workbench for each user and configures EvalHub tenants | Optional: `WORKSHOP_USERS`, `WORKBENCH_SIZE` | 1–2 min, plus tenant verification |
-| 7 | [`deploy-showroom.sh`](deploy-showroom.sh) | Deploys a Showroom lab guide per user, with Workbench, Console, and Dashboard tabs | **Required:** `WORKSHOPS`. Recommended: `SITE_TITLE`, `HOME_INDEX_FILE` | 5–10 min |
+| 7 | [`setup_ai_safety_by_users.sh`](setup_ai_safety_by_users.sh) | Installs the AI Safety Python packages and the `compulsory-pizza` Jupyter kernel in each user's existing `my-workbench`. Only needed for the AI Safety workshop. | Optional: workshop branch or tag (default `main`), `WORKSHOP_USERS` | Per user, one at a time (test with one user first) |
+| 8 | [`deploy-showroom.sh`](deploy-showroom.sh) | Deploys a Showroom lab guide per user, with Workbench, Console, and Dashboard tabs | **Required:** `WORKSHOPS`. Recommended: `SITE_TITLE`, `HOME_INDEX_FILE` | 5–10 min |
 
 Why this order:
 
@@ -100,7 +102,7 @@ Workbenches crowd the existing workers and stay there.
 `spin-up-workernodes.sh` waits until the new nodes are Ready.
 - **GPU setup (step 3) early.** A new GPU node takes 15–20 minutes to become
 usable (EC2 boot, then the GPU Operator installs the driver). Creating and
-scaling it here lets it come up while steps 4 to 7 run. Step 4 installs the GPU
+scaling it here lets it come up while steps 4 to 8 run. Step 4 installs the GPU
 Operator and NFD, which label the node once it joins. The `gpu-profile`
 HardwareProfile must exist before participants deploy models.
 - **All features (step 4) before MaaS and the Workbenches.** Step 4 enables the
@@ -113,7 +115,11 @@ RBAC is applied automatically after the Workbench creation loop and requires
 the shared EvalHub ServiceAccount and TrustyAI ClusterRoles from step 4. If you
 run step 6 before step 4, the Workbenches are created but tenant setup fails;
 re-run step 6 after step 4. Workbench pods do not need to be Running yet.
-- **Step 7 last.** `deploy-showroom.sh` adds a Workbench tab only when it finds
+- **AI Safety (step 7) after the Workbenches are running.** It runs a setup
+script inside each user's `my-workbench`, so the Workbench must exist and its
+pod must be Running. Running it before step 8 means the kernel is ready when
+participants open Showroom.
+- **Step 8 last.** `deploy-showroom.sh` adds a Workbench tab only when it finds
 a Workbench in the user's project.
 
 > Run step 4 from your own terminal, not the Web Terminal. It installs RHCL,
@@ -125,7 +131,7 @@ a Workbench in the user's project.
 All scripts are idempotent. Re-run any of them to add users or pick up changes.
 
 To target specific users instead of everyone in Keycloak, export the **same**
-list before running steps 6 and 7. If you use step 2, pass the matching count:
+list before running steps 6, 7, and 8. If you use step 2, pass the matching count:
 
 ```bash
 export WORKSHOP_USERS="user1,user2,user3,user4"
@@ -146,7 +152,7 @@ Without it, the vCPU limit for G and VT instance types (GPU nodes) can be
 unticked). [Step 0](#step-0-install-rhoai-operatorsh) installs it. If RHOAI is
 already installed, step 0 reports the version and exits without changing it.
 - Workshop users already provisioned in Keycloak (a `KeycloakRealmImport` CR named
-`sso` in the `keycloak` namespace). Step 1 requires this. Steps 2, 6, and 7 can
+`sso` in the `keycloak` namespace). Step 1 requires this. Steps 2, 6, 7, and 8 can
 instead take a user count or an explicit list (`--users`, `WORKSHOP_USERS`).
 - For GPU nodes (step 3): the NVIDIA GPU Operator and Node Feature Discovery.
 The Field Source base environment does not include them; step 4
@@ -472,23 +478,6 @@ For each user it:
 Existing Workbenches are left unchanged. To change the size or image of an
 existing one, delete it (`oc delete notebook my-workbench -n <user>`) and re-run.
 
-### AI Safety on Red Hat AI
-
-After step 6, run `setup_ai_safety_by_users.sh` to prepare the Python dependencies
-and Jupyter kernel in each participant's existing Field Source `my-workbench`.
-This workflow uses the standard Field Source setup with one Workbench per participant.
-
-```bash
-bash setup_ai_safety_by_users.sh main
-```
-
-Continue with [step 7](#step-7-deploy-showroomsh) using the same participant list
-and published workshop ref.
-When releasing a branch or tag other than `main`, set `workshop-ref` in the
-workshop's `content/antora.yml` to the same ref. Participants run Setup in the
-Web Terminal to clone the exercises into their Workbench, deploy the demo, and
-configure model access with their accounts.
-
 ### EvalHub tenant setup
 
 Deploy EvalHub and MLflow first using `field-source-enable-all-features-35.sh` ([step 4](#step-4-field-source-enable-all-features-35sh)).
@@ -573,7 +562,80 @@ or delete and re-create the Workbench.
 
 ---
 
-## Step 7: `deploy-showroom.sh`
+## Step 7: `setup_ai_safety_by_users.sh`
+
+Only needed when your `WORKSHOPS` list includes the AI Safety workshop. Skip it
+otherwise.
+
+Prepares the Python dependencies and Jupyter kernel for the
+[AI Safety workshop](https://github.com/hyogrin/rhoai-ai-safety-workshop) in each
+participant's existing `my-workbench` from step 6. It does not create cluster
+resources. For each user it waits for the Workbench to be rolled out, then runs
+the workshop's `scripts/setup-workbench.sh --prepare-environment` inside it,
+which:
+
+1. Installs `uv` into `/opt/app-root/src/.ai-safety-workbench/bin`
+2. Installs the workshop's locked dependencies into
+   `/opt/app-root/src/.ai-safety-workbench/.venv`
+3. Registers the Jupyter kernel **Python 3.12 (compulsory pizza)**
+   (`compulsory-pizza`)
+
+Everything is stored on the Workbench PVC, so it survives pod restarts. The
+Workbench pods need internet access to download from GitHub, astral.sh, and
+pypi.org.
+
+Users are processed one at a time. Try one user first to check that it works and
+to see how long one user takes:
+
+```bash
+WORKSHOP_USERS=user1 bash setup_ai_safety_by_users.sh main
+```
+
+Then run it for every Keycloak user (admin is skipped):
+
+```bash
+bash setup_ai_safety_by_users.sh main
+```
+
+The argument is the workshop branch or tag to install from (default `main`).
+Use the same ref in the `ai-safety` line of `WORKSHOPS` in
+[step 8](#step-8-deploy-showroomsh). When releasing a branch or tag other than
+`main`, also set `workshop-ref` in the workshop's `content/antora.yml` to the
+same ref.
+
+The script is safe to re-run: users who are already prepared are checked and
+skipped quickly. If some users fail, fix the error it prints and run it again.
+
+Participants still run Setup in the Web Terminal during the workshop. That
+clones the exercises into their Workbench, deploys the demo, and configures
+model access with their accounts.
+
+### Options
+
+| Argument / variable | Default | Description |
+| ------------------- | ------- | ----------- |
+| first argument | `main` | Branch or tag of `hyogrin/rhoai-ai-safety-workshop` |
+| `WORKSHOP_USERS` | *(auto)* | Comma-separated users; if unset, discovered from Keycloak |
+| `SKIP_ADMIN` | `admin` | Comma-separated usernames to skip during discovery |
+| `KC_NAMESPACE` | `keycloak` | Keycloak namespace |
+| `KC_REALM_IMPORT_NAME` | `sso` | `KeycloakRealmImport` CR name |
+
+The script always uses the Workbench name `my-workbench`. It does not read
+`WORKBENCH_NAME` from step 6.
+
+### Check the result
+
+```bash
+oc -n user1 exec statefulset/my-workbench -c my-workbench -- \
+  bash -c 'ls /opt/app-root/src/.ai-safety-workbench/.venv/bin/python && jupyter kernelspec list'
+```
+
+The output should show the Python path and `compulsory-pizza`. In the
+Workbench UI, the Launcher shows a **Python 3.12 (compulsory pizza)** tile.
+
+---
+
+## Step 8: `deploy-showroom.sh`
 
 Deploys one Showroom lab guide per participant into the same `<username>`
 project as their Workbench. Each Showroom is personalized with the user's
@@ -613,7 +675,7 @@ Keycloak entry.
 
 ### SW Sandbox Demo tab
 
-The step 7 examples add the *SW Sandbox Demo* tab only when `WORKSHOPS` includes
+The step 8 examples add the *SW Sandbox Demo* tab only when `WORKSHOPS` includes
 `ai-safety`. Showroom replaces `{user}` in `EXTRA_TABS` with the participant's
 OpenShift username, so the link matches the `demo-app-<username>.<ingress-domain>`
 Route that AI Safety Setup creates. The `false` setting embeds the demo in an
@@ -747,7 +809,10 @@ curl -sL "$SCRIPTS/field-source-setup-maas-35.sh" | bash
 # Step 6
 curl -sL "$BASE/setup_workbench_by_users.sh" | bash
 
-# Step 7
+# Step 7 (AI Safety workshop only; the argument is the workshop branch or tag)
+curl -sL "$BASE/setup_ai_safety_by_users.sh" | bash -s -- main
+
+# Step 8
 export SITE_TITLE="RHOAI Hands-on Workshop"
 export HOME_INDEX_FILE="$BASE/my-home.adoc"
 export WORKSHOPS="

@@ -127,7 +127,7 @@ wait_for() {
 
     while [ $elapsed -lt "$timeout" ]; do
         if bash -c "$check_cmd" &>/dev/null; then
-            printf '\r%-70s\r' " "
+            printf '\r\033[K'
             success "$label"
             return 0
         fi
@@ -150,7 +150,7 @@ wait_for() {
         elapsed=$((elapsed + interval))
     done
 
-    printf '\r%-70s\r' " "
+    printf '\r\033[K'
     warn "$label -- timeout after ${timeout}s"
     return 1
 }
