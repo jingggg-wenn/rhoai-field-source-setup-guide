@@ -92,7 +92,9 @@ needed. Standalone and safe to re-run. See
 
 ### Add-on: [`add-on-scripts/deploy-oc-mcp-server.sh`](scripts/add-on-scripts/deploy-oc-mcp-server.sh)
 
-Optional. Deploys **one shared, read-only OpenShift MCP server** (`openshift-mcp-readonly`
+Optional for a plain cluster, **required for the workshop**: it is
+[step 6 of the workshop prep](scripts/workshop-prep/README.md#step-6-deploy-oc-mcp-serversh).
+Deploys **one shared, read-only OpenShift MCP server** (`openshift-mcp-readonly`
 in project `mcp-shared`) from the MCP catalog image and registers it in Gen AI Studio,
 so every user can select it in the AI Playground. It can read pods, logs, events and
 resources in every namespace, but never Secrets, and has no write tools. Standalone,
