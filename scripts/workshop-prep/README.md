@@ -55,13 +55,14 @@ Order the Field Source base environment from the
 > different instance type and are not part of this limit. To raise it, see
 > [GPU vCPU limit: requesting more](#gpu-vcpu-limit-requesting-more).
 
-Then enable the workshop user interface (leave GitOps, Lightspeed, and LiteMaaS
-unchecked unless you need them):
+Then tick **OpenShift Lightspeed** and enable the workshop user interface (leave
+GitOps and LiteMaaS unchecked unless you need them):
 
-![Enable workshop user interface](../../images/img-workshop-interface.png)
+![Enable OpenShift Lightspeed and workshop user interface](../../images/img-workshop-interface.png)
 
 | Field                          | Value                                                           | Notes                                                                       |
 | ------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| OpenShift Lightspeed           | **checked**                                                     | Installs the OpenShift Lightspeed AI assistant in the web console.          |
 | Enable workshop user interface | on                                                              | Turns on the RHDP workshop UI for participants.                             |
 | Registration                   | `open`                                                          | Leave as open so participants can self-register.                            |
 
