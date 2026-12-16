@@ -1,7 +1,7 @@
 # Request More G and VT vCPU (AWS Quota Increase)
 
-Created: 2026-11-25
-Last modified: 2026-11-25
+Created: 25 Nov 2026
+Last modified: 25 Nov 2026
 
 GPU nodes for the workshop are `g6.2xlarge` instances (8 vCPU each). AWS counts
 them against the EC2 quota **Running On-Demand G and VT instances**, which is

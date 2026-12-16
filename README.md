@@ -1,8 +1,8 @@
 # RHOAI 3.5 Field Source Setup Guide
 
 Created: 04 Nov 2026
-Last modified: 04 Dec 2026
-Last verified: 25 Nov 2026, on RHOAI 3.5.2 (OpenShift 4.22)
+Last modified: 16 Dec 2026
+Last verified: 16 Dec 2026, on RHOAI 3.5.2 (OpenShift 4.22)
 
 Scripts that set up Red Hat OpenShift AI 3.5 on a **Field Source** cluster and
 prepare it for a hands-on workshop. Tested on RHOAI 3.5.2 and OpenShift 4.22.
@@ -111,24 +111,5 @@ Remove it with `--delete`. See
 | 5 | MCPServer `openshift-mcp-readonly`, wait for Ready |
 | 6 | Register `OpenShift-MCP-Cluster-Read-Only` in `gen-ai-aa-mcp-servers` (only its own key; other entries are kept) |
 | 7 | Verification (RBAC checks, Gen AI Studio entry, MCP `tools/list` from the Gen AI Studio backend) |
-
-### Add-on: [`add-on-scripts/setup-openshift-lightspeed.sh`](scripts/add-on-scripts/setup-openshift-lightspeed.sh)
-
-Optional. Installs **OpenShift Lightspeed**, the AI assistant in the OpenShift
-console, and prepares it to use a model served on the cluster by OpenShift AI.
-Reuses an existing installation if it finds one. Standalone, safe to re-run, and
-independent of the other add-ons (any order works). Connecting the model is a manual
-step (one Secret and one OLSConfig); see
-[Connect a model](scripts/add-on-scripts/README.md#connect-a-model). Remove it with
-`--delete`.
-
-| Step | What it does |
-| ---- | ------------ |
-| 1 | Prerequisites (cluster-admin, operator in the catalog) and existing-install check: reuses a Subscription found in any namespace and leaves an existing OLSConfig alone |
-| 2 | Project `openshift-lightspeed` and OperatorGroup (only if the project has none) |
-| 3 | Subscription `lightspeed-operator`, channel `stable` (only if not already subscribed) |
-| 4 | Wait for the operator: CSV, OLSConfig CRD, controller |
-| 5 | ConfigMap `service-ca-bundle` with the cluster's service CA, to trust in-cluster model endpoints |
-| 6 | Verification (operator, CA bundle, and the OLSConfig status once a model is connected) |
 
 Sample output from Scripts 1 and 2 and the add-ons is in [`output-log/`](output-log/).

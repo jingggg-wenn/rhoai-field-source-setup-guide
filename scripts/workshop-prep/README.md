@@ -1,8 +1,8 @@
 # Workshop Preparation Scripts (Administrators)
 
-Created: 2026-11-04  
-Last modified: 2026-12-11
-Last verified run: 2026-11-25, on RHOAI 3.5.2 (OpenShift 4.22)
+Created: 04 Nov 2026  
+Last modified: 16 Dec 2026
+Last verified run: 16 Dec 2026, on RHOAI 3.5.2 (OpenShift 4.22)
 
 Scripts that prepare a Field Source OpenShift AI (RHOAI 3.5) cluster for a
 hands-on workshop. Each participant gets their own **Workbench** and **Showroom**
