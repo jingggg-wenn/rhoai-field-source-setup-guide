@@ -4,8 +4,10 @@
 #
 # Install the Red Hat OpenShift AI (RHOAI) Operator pinned to a specific
 # version, on a cluster where RHOAI is NOT installed yet. Run this before
-# field-source-enable-all-features-35.sh, which expects the operator,
-# DSCInitialization 'default-dsci' and DataScienceCluster 'default-dsc'.
+# the enable-all-features script for that version, which expects the operator,
+# DSCInitialization 'default-dsci' and DataScienceCluster 'default-dsc':
+#   3.5.x -> scripts/field-source-enable-all-features-35.sh
+#   3.6.x -> scripts/v36/field-source-enable-all-features-36.sh
 #
 # Target: RHOAI 3.x on OpenShift 4.22+
 #
@@ -39,8 +41,18 @@
 #    The operator creates 'default-dsci' itself. 'default-dsc' is created
 #    from the CSV's initialization-resource (the same default the console
 #    offers), so the component list always matches the installed version.
-#    field-source-enable-all-features-35.sh then merge-patches the full
+#    The matching enable-all-features script then merge-patches the full
 #    feature set on top.
+#
+# 5. RHOAI 3.6 support (verified on a 3.6.0 cluster, Dec 2026).
+#    The install method is unchanged for 3.6: channel stable-3.6 contains
+#    rhods-operator.3.6.0, and the 3.6 CSV's initialization-resource is
+#    already a DataScienceCluster v3 object, so step 4 works as-is.
+#    Version-specific parts are handled by helpers:
+#      - minimal_dsc_yaml: the fallback DSC uses the v3 layout on 3.6+
+#        (dashboard.standard) and v2 on 3.5 (v1 is no longer served on 3.6)
+#      - next_step_scripts: 3.6+ points to scripts/v36/*-36.sh
+#    The prompt offers 3.5.2 and 3.6.0 as presets.
 #
 # --------------------------------------------------------------------------
 # Execution order
@@ -63,17 +75,19 @@
 # --------------------------------------------------------------------------
 #
 #   bash install-rhoai-operator.sh
-#     -> prompts: press Enter for 3.5.2, or type another version to override
+#     -> prompts: 1 = 3.5.2 (default, press Enter), 2 = 3.6.0,
+#        or type another version (X.Y.Z) to override
 #
 #   RHOAI_VERSION=3.5.2 bash install-rhoai-operator.sh     # no prompt
+#   RHOAI_VERSION=3.6.0 bash install-rhoai-operator.sh     # no prompt, 3.6
 #   RHOAI_VERSION=3.5.2 RHOAI_CHANNEL=eus-3.5 bash install-rhoai-operator.sh
 #
 #   # Without a terminal (nohup, CI) the prompt is skipped and the default
 #   # version is used unless RHOAI_VERSION is set.
 #
 # Environment variables:
-#   RHOAI_VERSION   Version to install, e.g. 3.5.2 (default: prompt, 3.5.2)
-#   RHOAI_CHANNEL   OLM channel (default: stable-<major>.<minor>, e.g. stable-3.5)
+#   RHOAI_VERSION   Version to install, e.g. 3.5.2 or 3.6.0 (default: prompt, 3.5.2)
+#   RHOAI_CHANNEL   OLM channel (default: stable-<major>.<minor>, e.g. stable-3.6)
 #
 # --------------------------------------------------------------------------
 # Prerequisites
@@ -91,6 +105,8 @@ set -euo pipefail
 SCRIPT_START=$(date +%s)
 
 DEFAULT_RHOAI_VERSION="3.5.2"
+# Presets offered in the interactive prompt (1, 2, ...). The first is the default.
+PRESET_RHOAI_VERSIONS=("3.5.2" "3.6.0")
 OPERATOR_NS="redhat-ods-operator"
 PACKAGE="rhods-operator"
 SUB_NAME="rhods-operator"
@@ -158,24 +174,105 @@ wait_for() {
 ###############################################################################
 # Helper: resolve_version -- RHOAI_VERSION, else prompt (default 3.5.2)
 # Reads from /dev/tty so the prompt also works with `curl ... | bash`.
+# Accepts a preset number (1 = 3.5.2, 2 = 3.6.0) or a full X.Y.Z version.
 ###############################################################################
 resolve_version() {
-    local answer=""
+    local answer="" i
     if [[ -z "${RHOAI_VERSION:-}" ]]; then
         if { exec 3<>/dev/tty; } 2>/dev/null; then
-            echo "Press Enter to install the default version (${DEFAULT_RHOAI_VERSION}, tested), or type another version (for example 3.5.4) to override." >&3
-            read -r -u 3 -p "RHOAI version to install [${DEFAULT_RHOAI_VERSION}]: " answer || true
+            {
+                echo "Select the RHOAI version to install:"
+                for i in "${!PRESET_RHOAI_VERSIONS[@]}"; do
+                    if [[ "${PRESET_RHOAI_VERSIONS[$i]}" == "$DEFAULT_RHOAI_VERSION" ]]; then
+                        echo "  $((i+1))) ${PRESET_RHOAI_VERSIONS[$i]}  (default, tested)"
+                    else
+                        echo "  $((i+1))) ${PRESET_RHOAI_VERSIONS[$i]}"
+                    fi
+                done
+                echo "  Or type another version (for example 3.5.4 or 3.6.1)."
+            } >&3
+            read -r -u 3 -p "Choice [1 = ${DEFAULT_RHOAI_VERSION}]: " answer || true
             exec 3>&-
         else
             info "No terminal detected -- using default version ${DEFAULT_RHOAI_VERSION}"
         fi
         answer="${answer//[[:space:]]/}"
+        if [[ "$answer" =~ ^[0-9]+$ ]]; then
+            if (( answer >= 1 && answer <= ${#PRESET_RHOAI_VERSIONS[@]} )); then
+                answer="${PRESET_RHOAI_VERSIONS[$((answer-1))]}"
+            else
+                error "'${answer}' is not one of the listed choices (1-${#PRESET_RHOAI_VERSIONS[@]})."
+                exit 1
+            fi
+        fi
         RHOAI_VERSION="${answer:-$DEFAULT_RHOAI_VERSION}"
     fi
     RHOAI_VERSION="${RHOAI_VERSION#v}"
     if [[ ! "$RHOAI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         error "'${RHOAI_VERSION}' is not a valid version. Use the form X.Y.Z, for example ${DEFAULT_RHOAI_VERSION}."
         exit 1
+    fi
+}
+
+###############################################################################
+# Helper: is_36_or_later <version> -- true if X.Y[.Z...] is RHOAI 3.6 or newer
+# Accepts "3.6.0", "3.6.0-ea.2" or a CSV name ("rhods-operator.3.6.0").
+###############################################################################
+is_36_or_later() {
+    local v="${1#"${PACKAGE}".}" major minor
+    v="${v#v}"
+    major="${v%%.*}"; minor="${v#*.}"; minor="${minor%%[!0-9]*}"
+    [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]] || return 1
+    (( major > 3 || (major == 3 && minor >= 6) ))
+}
+
+###############################################################################
+# Helper: minimal_dsc_yaml <version> -- fallback DSC when the CSV has no
+# initialization-resource. 3.6+ uses DSC v3 (dashboard nests under
+# dashboard.standard); 3.5 uses DSC v2.
+###############################################################################
+minimal_dsc_yaml() {
+    if is_36_or_later "$1"; then
+        cat <<EOF
+apiVersion: datasciencecluster.opendatahub.io/v3
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    dashboard:
+      standard:
+        managementState: Managed
+    workbenches:
+      managementState: Managed
+EOF
+    else
+        cat <<EOF
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    dashboard:
+      managementState: Managed
+    workbenches:
+      managementState: Managed
+EOF
+    fi
+}
+
+###############################################################################
+# Helper: next_step_scripts <version> -- sets ENABLE_ALL_SCRIPT and MAAS_SCRIPT
+# to the repo-relative follow-up scripts for that RHOAI version.
+###############################################################################
+next_step_scripts() {
+    if is_36_or_later "$1"; then
+        ENABLE_ALL_SCRIPT="scripts/v36/field-source-enable-all-features-36.sh"
+        MAAS_SCRIPT="scripts/v36/field-source-setup-maas-36.sh"
+    else
+        ENABLE_ALL_SCRIPT="scripts/field-source-enable-all-features-35.sh"
+        MAAS_SCRIPT="scripts/field-source-setup-maas-35.sh"
     fi
 }
 
@@ -233,7 +330,8 @@ ensure_default_dsc() {
         # RHOAI allows only one DSC; never create a second one.
         error "A different DataScienceCluster already exists: ${existing}"
         echo "  RHOAI allows only one DSC, so default-dsc was not created."
-        echo "  field-source-enable-all-features-35.sh expects it to be named default-dsc."
+        next_step_scripts "$csv"
+        echo "  ${ENABLE_ALL_SCRIPT##*/} expects it to be named default-dsc."
         return 1
     fi
 
@@ -246,19 +344,7 @@ ensure_default_dsc() {
         fi
     else
         warn "CSV has no default DSC -- creating a minimal default-dsc"
-        if oc create -f - >/dev/null <<EOF
-apiVersion: datasciencecluster.opendatahub.io/v2
-kind: DataScienceCluster
-metadata:
-  name: default-dsc
-spec:
-  components:
-    dashboard:
-      managementState: Managed
-    workbenches:
-      managementState: Managed
-EOF
-        then
+        if minimal_dsc_yaml "$csv" | oc create -f - >/dev/null; then
             success "DataScienceCluster: default-dsc (minimal: dashboard + workbenches)"
             return 0
         fi
@@ -360,6 +446,11 @@ if [[ -n "$EXISTING_CSV" || -n "$EXISTING_SUB" ]]; then
         warn "Upgrades are automatic (not pinned). To stop automatic upgrades:"
         echo "    oc patch subscription ${PACKAGE} -n ${SUB_NS} --type merge -p '{\"spec\":{\"installPlanApproval\":\"Manual\"}}'"
     fi
+    next_step_scripts "$FOUND_CSV"
+    echo ""
+    echo "  Next steps for ${FOUND_CSV#"${PACKAGE}".}:"
+    echo "  - Enable all features: bash ${ENABLE_ALL_SCRIPT}"
+    echo "  - Then MaaS setup:     bash ${MAAS_SCRIPT}"
     echo ""
     exit 0
 fi
@@ -540,7 +631,7 @@ fi
 ensure_default_dsc "$TARGET_CSV" "$OPERATOR_NS" || exit 1
 
 # Short wait only: some default components (for example kserve, trainer) may
-# not report Ready until field-source-enable-all-features-35.sh installs their
+# not report Ready until the enable-all-features script installs their
 # supporting operators and patches the DSC. Not Ready here is expected.
 wait_for 300 "DataScienceCluster default-dsc Ready" \
     "[ \"\$(oc get datasciencecluster default-dsc -o jsonpath='{.status.phase}' 2>/dev/null)\" = Ready ]" \
@@ -627,8 +718,9 @@ echo "  Channel  : ${RHOAI_CHANNEL}"
 echo "  Approval : ${FINAL_APPROVAL:-unknown}"
 echo ""
 echo "  Next steps:"
-echo "  - Enable all features: bash scripts/field-source-enable-all-features-35.sh"
-echo "  - Then MaaS setup:     bash scripts/field-source-setup-maas-35.sh"
+next_step_scripts "$RHOAI_VERSION"
+echo "  - Enable all features: bash ${ENABLE_ALL_SCRIPT}"
+echo "  - Then MaaS setup:     bash ${MAAS_SCRIPT}"
 echo ""
 echo "  - Upgrades wait for manual approval. Do not approve them during a workshop."
 echo "    To upgrade later: oc get installplan -n ${OPERATOR_NS}"
